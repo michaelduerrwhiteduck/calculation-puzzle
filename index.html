@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3&times;3 Calculation Puzzle</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #e2e8f0;
+      --accent: #0284c7;
+      --accent-2: #d97706;
+      --text: #1e293b;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+    h1 {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin: 0 0 0.25rem;
+      font-size: 1.9rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin: 0 0 1.5rem;
+      font-size: 0.95rem;
+      text-align: center;
+      max-width: 52ch;
+    }
+
+    /* ---- controls ---- */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.5rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.95rem;
+    }
+    .toggle-wrap .lbl { color: var(--muted); transition: color 0.15s; }
+    .toggle-wrap .lbl.active { color: var(--text); font-weight: 600; }
+
+    /* switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 30px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--line);
+      border-radius: 30px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 24px;
+      width: 24px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(26px); }
+    .switch input:focus-visible + .slider {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      padding: 0.65rem 1.3rem;
+      cursor: pointer;
+      transition: filter 0.12s, transform 0.04s;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: translateY(1px); }
+    #newPuzzleBtn { background: var(--accent); color: #ffffff; }
+    #showSolutionBtn { background: var(--accent-2); color: #ffffff; }
+
+    .status {
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-height: 1.2em;
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    /* ---- puzzle grid ---- */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: 1fr 0.22fr 1fr 0.18fr 1fr;
+      gap: 6px;
+      width: min(460px, 92vw);
+      aspect-ratio: 5 / 4;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.1rem, 5.4vw, 1.7rem);
+      border-radius: 10px;
+      min-height: 2.4rem;
+    }
+    .cell.value {
+      background: var(--panel-2);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .cell img.sym {
+      width: clamp(20px, 5vw, 30px);
+      height: auto;
+      margin: 0 1px;
+      vertical-align: middle;
+      display: inline-block;
+    }
+    .mapping-item .sym {
+      width: 28px;
+      height: auto;
+      border-radius: 50%;
+      outline: 1px solid var(--line);
+    }
+    .cell.op {
+      color: var(--accent);
+      font-weight: 600;
+      background: transparent;
+    }
+    .cell.eq {
+      color: var(--accent-2);
+      font-weight: 700;
+      background: transparent;
+    }
+    .sep {
+      grid-column: 1 / -1;
+      align-self: center;
+      height: 2px;
+      margin: 2px 0;
+      background: var(--accent-2);
+    }
+
+    /* ---- solution ---- */
+    .solution {
+      margin-top: 2rem;
+      width: min(680px, 92vw);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.4rem 1.6rem;
+    }
+    .solution.hidden { display: none; }
+    .solution h2 {
+      margin: 0 0 0.25rem;
+      font-size: 1.15rem;
+      color: var(--accent-2);
+    }
+    .sol-note { color: var(--muted); font-size: 0.85rem; margin: 0 0 1.25rem; }
+    .sol-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    .sol-block h3 {
+      margin: 0 0 0.6rem;
+      font-size: 0.95rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* mapping table */
+    .mapping {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.35rem 1.25rem;
+    }
+    .mapping-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.05rem;
+    }
+    .mapping-item .digit {
+      background: var(--panel-2);
+      border-radius: 6px;
+      padding: 0.15rem 0.55rem;
+      font-weight: 700;
+    }
+    .mapping-item .arrow { color: var(--muted); }
+
+    /* actual number grid */
+    .mini-board {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 4px;
+      width: 230px;
+      aspect-ratio: 5/4;
+    }
+    .mini-board .cell {
+      font-size: 0.95rem;
+      border-radius: 7px;
+      min-height: 1.8rem;
+    }
+
+    /* equations */
+    .eq-group { margin-bottom: 1rem; }
+    .eq-group:last-child { margin-bottom: 0; }
+    .eq-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    .eq-line {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.02rem;
+      line-height: 1.5;
+    }
+    .eq-line .op { color: var(--accent); padding: 0 0.15rem; }
+
+    @media (max-width: 620px) {
+      .sol-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>3&times;3 Calculation Puzzle</h1>
+  <p class="subtitle">
+    A 3&times;3 grid where every row and every column is a calculation.
+    The digits are hidden as symbols &mdash; find the digit&nbsp;&rarr;&nbsp;symbol
+    mapping that makes all six equations work.
+  </p>
+
+  <div class="controls">
+    <div class="toggle-wrap" id="difficultyWrap">
+      <span class="lbl" id="easyLabel">Easy</span>
+      <label class="switch">
+        <input type="checkbox" id="difficultyToggle"
+               aria-label="Difficulty: easy or hard">
+        <span class="slider"></span>
+      </label>
+      <span class="lbl active" id="hardLabel">Hard</span>
+    </div>
+
+    <button id="newPuzzleBtn" type="button">New Puzzle</button>
+    <button id="showSolutionBtn" type="button">Show Solution</button>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <!-- Puzzle grid: symbols with the operations shown in place -->
+  <div class="board" id="puzzleGrid" aria-label="Puzzle grid"></div>
+
+  <!-- Solution: mapping, actual number grid, and the real equations -->
+  <div class="solution hidden" id="solutionSection">
+    <h2>Solution</h2>
+    <p class="sol-note">
+      The symbol &rarr; digit mapping, the actual number grid, and the
+      real calculations.
+    </p>
+
+    <div class="sol-grid">
+      <div class="sol-block">
+        <h3>Symbol mapping (digit &rarr; symbol)</h3>
+        <div class="mapping" id="mappingList"></div>
+      </div>
+
+      <div class="sol-block">
+        <h3>Actual numbers</h3>
+        <div class="mini-board" id="actualGrid"></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:1.2rem;">The calculations</h3>
+    <div id="actualEquations"></div>
+  </div>
+
+  <script src="puzzle-site.js"></script>
+</body>
+</html>

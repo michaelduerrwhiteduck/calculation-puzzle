@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Outer circle – white fill, 2 px black border -->
+  <circle cx="24" cy="24" r="23"
+          fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+  <!-- Inner circle – half black (right half), 66% of outer diameter -->
+  <circle cx="24" cy="24" r="15" fill="#FFFFFF"/>
+  <path d="M 24 9 A 15 15 0 0 1 24 39 Z" fill="#000000"/>
+
+  <!-- Inner circle – complete outline drawn on top -->
+  <circle cx="24" cy="24" r="15" fill="none"
+          stroke="#000000" stroke-width="2"/>
+</svg>
