@@ -288,6 +288,184 @@
   }
 
   // ------------------------------------------------------------------
+  // SVG export
+  // ------------------------------------------------------------------
+
+  // Vector content of the digit symbols: exactly what the files in
+  // icons/ contain, minus the outer <svg> wrapper.  Kept in sync with
+  // the icon files on purpose, so buildSymbolSvg() can emit a fully
+  // self-contained SVG with no external references that still works
+  // when the page is opened straight from the file system.
+  var SYMBOL_SHAPES = {
+    'icons/circle-empty.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>',
+    'icons/circle-half-top.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
+      '<path d="M 9 24 A 15 15 0 0 1 39 24 Z" fill="#000000"/>' +
+      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
+    'icons/circle-half-bottom.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
+      '<path d="M 9 24 A 15 15 0 0 0 39 24 Z" fill="#000000"/>' +
+      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
+    'icons/circle-half-left.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
+      '<path d="M 24 9 A 15 15 0 0 0 24 39 Z" fill="#000000"/>' +
+      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
+    'icons/circle-half-right.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
+      '<path d="M 24 9 A 15 15 0 0 1 24 39 Z" fill="#000000"/>' +
+      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
+    'icons/circle-plus-black.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
+      '<rect x="8.16" y="20" width="31.68" height="8" fill="#FFFFFF"/>' +
+      '<rect x="20" y="8.16" width="8" height="31.68" fill="#FFFFFF"/>',
+    'icons/circle-plus-white.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<rect x="8.16" y="20" width="31.68" height="8" fill="#000000"/>' +
+      '<rect x="20" y="8.16" width="8" height="31.68" fill="#000000"/>',
+    'icons/circle-minus-black.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
+      '<rect x="8.16" y="20" width="31.68" height="8" fill="#FFFFFF"/>',
+    'icons/circle-minus-white.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<rect x="8.16" y="20" width="31.68" height="8" fill="#000000"/>',
+    'icons/circle-bar-v-black.svg':
+      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
+      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
+      '<rect x="20" y="8.16" width="8" height="31.68" fill="#FFFFFF"/>',
+  };
+
+  // Geometry of the exported SVG (viewBox units).
+  var EXPORT = {
+    symbolSize: 48,   // natural size of the digit symbols
+    symbolGap: 8,     // between two symbols of one number
+    valueCol: 160,    // three symbols + two gaps
+    opCol: 48,        // one operator or '='
+    colGap: 16,
+    margin: 20,
+    rowContent: 56,   // rows 1, 3, 5
+    rowOp: 40,        // row 2 (the column operators)
+    rowSep: 24,       // separator row
+    sepStroke: 3,
+    fontSize: 36,
+    // Vertical offset that optically centers a 36 px sans-serif glyph
+    // in its row.
+    textBaseline: 13,
+  };
+
+  // Build a standalone black-and-white SVG of the symbolic
+  // calculation: only the digit symbols, the given operators, the '='
+  // signs and the separator line above the column results.  No mapping,
+  // no actual numbers, no colors, no boxes.
+  function buildSymbolSvg(values, mapping, opsRows, opsCols) {
+    var S = EXPORT.symbolSize, SG = EXPORT.symbolGap;
+    var M = EXPORT.margin, GC = EXPORT.colGap;
+
+    // Columns: value / op / value / op / value.
+    var colW = [EXPORT.valueCol, EXPORT.opCol, EXPORT.valueCol,
+                EXPORT.opCol, EXPORT.valueCol];
+    var centers = [];
+    var x = M;
+    for (var k = 0; k < colW.length; k++) {
+      centers.push(x + colW[k] / 2);
+      x += colW[k] + GC;
+    }
+    var width = x - GC + M;
+
+    // Rows: content / op / content / separator / content (row centers).
+    var rowY = [
+      M + EXPORT.rowContent / 2,
+      M + EXPORT.rowContent + EXPORT.rowOp / 2,
+      M + EXPORT.rowContent + EXPORT.rowOp + EXPORT.rowContent / 2,
+      M + 2 * EXPORT.rowContent + EXPORT.rowOp + EXPORT.rowSep / 2,
+      M + 2 * EXPORT.rowContent + EXPORT.rowOp + EXPORT.rowSep +
+        EXPORT.rowContent / 2,
+    ];
+    var sepY = rowY[3];
+    var height = M + 3 * EXPORT.rowContent + EXPORT.rowOp +
+                 EXPORT.rowSep + M;
+
+    // Only the symbols that actually appear in the grid are defined.
+    var used = {};
+    for (var v = 0; v < values.length; v++) {
+      var ds = String(values[v]);
+      for (var i = 0; i < ds.length; i++) {
+        used[mapping[ds.charAt(i)]] = true;
+      }
+    }
+    var ids = {};
+    var defs = [];
+    var idx = 0;
+    for (var s = 0; s < SYMBOLS.length; s++) {
+      if (!used[SYMBOLS[s]]) continue;
+      var id = 'sym' + idx++;
+      ids[SYMBOLS[s]] = id;
+      defs.push('    <symbol id="' + id + '" viewBox="0 0 48 48">' +
+                SYMBOL_SHAPES[SYMBOLS[s]] + '</symbol>');
+    }
+
+    var out = [];
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" ' +
+             'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+             'width="' + width + '" height="' + height +
+             '" viewBox="0 0 ' + width + ' ' + height + '">');
+    out.push('  <rect width="' + width + '" height="' + height +
+             '" fill="#FFFFFF"/>');
+    out.push('  <defs>');
+    out.push(defs.join('\n'));
+    out.push('  </defs>');
+
+    // The digit symbols, right-aligned in their value columns, like on
+    // the board.
+    for (var r = 0; r < 3; r++) {
+      var top = rowY[r * 2] - S / 2;
+      for (var c = 0; c < 3; c++) {
+        var num = String(values[r * 3 + c]);
+        var right = centers[c * 2] + EXPORT.valueCol / 2;
+        var left = right - num.length * S - (num.length - 1) * SG;
+        for (var d = 0; d < num.length; d++) {
+          var symId = ids[mapping[num.charAt(d)]];
+          out.push('  <use xlink:href="#' + symId + '" href="#' + symId +
+                   '" x="' + (left + d * (S + SG)) + '" y="' + top +
+                   '" width="' + S + '" height="' + S + '"/>');
+        }
+      }
+    }
+
+    // Operators and '=' signs: [char, column index, row index].
+    var texts = [
+      [opsRows[0], 1, 0], ['=', 3, 0],
+      [opsCols[0], 0, 1], [opsCols[1], 2, 1], [opsCols[2], 4, 1],
+      [opsRows[1], 1, 2], ['=', 3, 2],
+      [opsRows[2], 1, 4], ['=', 3, 4],
+    ];
+    out.push('  <g font-family="sans-serif" font-size="' + EXPORT.fontSize +
+             '" fill="#000000" text-anchor="middle">');
+    for (var t = 0; t < texts.length; t++) {
+      out.push('    <text x="' + centers[texts[t][1]] + '" y="' +
+               (rowY[texts[t][2]] + EXPORT.textBaseline) + '">' +
+               texts[t][0] + '</text>');
+    }
+    out.push('  </g>');
+
+    // Separator line above the column calculation results.
+    out.push('  <line x1="' + M + '" y1="' + sepY +
+             '" x2="' + (width - M) + '" y2="' + sepY +
+             '" stroke="#000000" stroke-width="' + EXPORT.sepStroke + '"/>');
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
+  // ------------------------------------------------------------------
   // Node exports (for testing / reuse)
   // ------------------------------------------------------------------
   if (typeof module !== 'undefined' && module.exports) {
@@ -300,6 +478,7 @@
       cyclicRange: cyclicRange,
       flatten: flatten,
       buildGridCells: buildGridCells,
+      buildSymbolSvg: buildSymbolSvg,
       MIN_VAL: MIN_VAL,
       MAX_VAL: MAX_VAL,
       OPERATIONS: OPERATIONS,
@@ -323,7 +502,7 @@
       difficulty: 'hard',
     };
 
-    var toggle, showBtn, statusEl;
+    var toggle, showBtn, exportBtn, statusEl;
 
     function $(id) { return document.getElementById(id); }
 
@@ -497,9 +676,28 @@
       }
     }
 
+    // Download a standalone black-and-white SVG of the current symbol
+    // calculation (no mapping, no actual numbers).
+    function exportSvg() {
+      var svg = buildSymbolSvg(flatten(state.grid), state.mapping,
+                               state.opsRows, state.opsCols);
+      var blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'calculation-puzzle.svg';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+      statusEl.textContent =
+        'Exported the symbol calculation as calculation-puzzle.svg';
+    }
+
     function init() {
       toggle = $('difficultyToggle');
       showBtn = $('showSolutionBtn');
+      exportBtn = $('exportSvgBtn');
       statusEl = $('status');
 
       // Default difficulty is 'hard' (checkbox checked).
@@ -518,6 +716,8 @@
       showBtn.addEventListener('click', function () {
         setSolutionVisible(!state.solutionVisible);
       });
+
+      exportBtn.addEventListener('click', exportSvg);
 
       newPuzzle();
     }

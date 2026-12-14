@@ -40,6 +40,14 @@ columns:  a op4 d = g      b op5 e = h      c op6 f = i
 Both levels use only integer results in 1–999 and forbid trivial
 multiplications/divisions (anything `× 1`, `÷ 1`, or `a ÷ a`).
 
+## Exporting a puzzle
+
+The **Export SVG** button downloads the current puzzle as a standalone
+black-and-white SVG. It contains only the symbol calculation: the digit
+symbols, the given operations, the `=` signs and the separator line above
+the column results. There is no symbol → digit mapping and no calculation
+with the actual numbers, so the exported file is safe to share and print.
+
 ## Running
 
 There is no build step and no dependency — just open `index.html` in a
