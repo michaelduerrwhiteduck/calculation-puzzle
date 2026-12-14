@@ -144,6 +144,9 @@
       font-weight: 700;
       letter-spacing: 0.05em;
       padding: 10px;
+      /* right-align digits so units / tens / hundreds line up per
+         column, like adding numbers vertically in elementary school */
+      justify-content: flex-end;
     }
     .cell img.sym {
       width: clamp(20px, 5vw, 30px);
