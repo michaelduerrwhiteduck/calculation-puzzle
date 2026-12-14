@@ -5,6 +5,8 @@ A little arithmetic puzzle website. You're shown a 3×3 grid of numbers in which
 behind ten circular symbols. Your job: figure out the digit → symbol mapping
 that makes all six equations true.
 
+**Live site:** <https://michaelduerrwhiteduck.github.io/calculation-puzzle/>
+
 ```
   a  op1  b  =  c
  op4     op5   op6
