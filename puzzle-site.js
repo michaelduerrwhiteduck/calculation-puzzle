@@ -43,12 +43,13 @@
   var OPERATIONS = ['+', '-', '*', '/'];
   var STAR_OPS = ['*', '/'];
 
-  // The ten digit symbols: one circular SVG icon per digit.  All follow
-  // the same schema (outer white circle with 2 px black border, inner
-  // circle at 66% diameter) and differ only in the inner circle:
+  // The pool of digit symbols: one circular SVG icon per available shape.
+  // All follow the same schema (outer white circle with 2 px black border,
+  // inner circle at 66% diameter) and differ only in the inner circle:
   // empty, half black (top / bottom / left / right), and solid black or
   // white with white or black bars (cross, horizontal, vertical,
-  // diagonal /, diagonal \).
+  // diagonal /, diagonal \).  For each puzzle, a random subset of 10 of
+  // these is picked and mapped to the digits '0'..'9'.
   var SYMBOLS = [
     'icons/circle-empty.svg',
     'icons/circle-half-top.svg',
@@ -60,6 +61,11 @@
     'icons/circle-minus-black.svg',
     'icons/circle-minus-white.svg',
     'icons/circle-bar-v-black.svg',
+    'icons/circle-bar-v-white.svg',
+    'icons/circle-slash-black.svg',
+    'icons/circle-slash-white.svg',
+    'icons/circle-backslash-black.svg',
+    'icons/circle-backslash-white.svg',
   ];
 
   // ------------------------------------------------------------------
@@ -103,19 +109,22 @@
     return res;
   }
 
-  // 1 .. n starting at start, wrapping around (after n it continues 1 ..).
+  // MIN_VAL .. n starting at start, wrapping around (after n it continues
+  // MIN_VAL ..).  Never returns a value <= 10.
   function cyclicRange(n, start) {
     var arr = [];
     var v;
     for (v = start; v <= n; v++) arr.push(v);
-    for (v = 1; v < start; v++) arr.push(v);
+    for (v = MIN_VAL; v < start; v++) arr.push(v);
     return arr;
   }
 
-  // Random bijection from the digit chars '0'..'9' to ten distinct symbols.
+  // Random bijection from the digit chars '0'..'9' to ten distinct symbols,
+  // chosen at random from the pool of all available icons in SYMBOLS/.
   function randomSymbolMapping() {
     var symbols = SYMBOLS.slice();
-    // Fisher-Yates shuffle.
+    // Fisher-Yates shuffle the whole pool, then take the first 10 as the
+    // distinct symbols for this puzzle.
     for (var i = symbols.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
       var t = symbols[i];
@@ -222,6 +231,18 @@
                         }
                         if (!hasStar) continue;
                       }
+                      // Reject puzzles where a row and a column produce an
+                      // identical calculation (same operands, operator, and
+                      // result). A "duplicate" pair means the same two
+                      // inputs, the same operator, and the same output.
+                      var dupRC =
+                        (b === d && op1 === op4) ||        // row 0 vs col 0
+                        (d === b && op2 === op5) ||        // row 1 vs col 1
+                        (g === c && op3 === op6 && h === f); // row 2 vs col 2
+                      // Reject puzzles with diagonal symmetry: a equals i,
+                      // b equals f, and d equals h.
+                      var diagSym = (a === i && b === f && d === h);
+                      if (dupRC || diagSym) continue;
                       return {
                         grid: [[a, b, c], [d, e, f], [g, h, i]],
                         opsRows: [op1, op2, op3],
