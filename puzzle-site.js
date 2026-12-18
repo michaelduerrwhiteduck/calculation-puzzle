@@ -291,58 +291,32 @@
   // SVG export
   // ------------------------------------------------------------------
 
-  // Vector content of the digit symbols: exactly what the files in
-  // icons/ contain, minus the outer <svg> wrapper.  Kept in sync with
-  // the icon files on purpose, so buildSymbolSvg() can emit a fully
-  // self-contained SVG with no external references that still works
-  // when the page is opened straight from the file system.
-  var SYMBOL_SHAPES = {
-    'icons/circle-empty.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>',
-    'icons/circle-half-top.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
-      '<path d="M 9 24 A 15 15 0 0 1 39 24 Z" fill="#000000"/>' +
-      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
-    'icons/circle-half-bottom.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
-      '<path d="M 9 24 A 15 15 0 0 0 39 24 Z" fill="#000000"/>' +
-      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
-    'icons/circle-half-left.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
-      '<path d="M 24 9 A 15 15 0 0 0 24 39 Z" fill="#000000"/>' +
-      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
-    'icons/circle-half-right.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF"/>' +
-      '<path d="M 24 9 A 15 15 0 0 1 24 39 Z" fill="#000000"/>' +
-      '<circle cx="24" cy="24" r="15" fill="none" stroke="#000000" stroke-width="2"/>',
-    'icons/circle-plus-black.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
-      '<rect x="8.16" y="20" width="31.68" height="8" fill="#FFFFFF"/>' +
-      '<rect x="20" y="8.16" width="8" height="31.68" fill="#FFFFFF"/>',
-    'icons/circle-plus-white.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<rect x="8.16" y="20" width="31.68" height="8" fill="#000000"/>' +
-      '<rect x="20" y="8.16" width="8" height="31.68" fill="#000000"/>',
-    'icons/circle-minus-black.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
-      '<rect x="8.16" y="20" width="31.68" height="8" fill="#FFFFFF"/>',
-    'icons/circle-minus-white.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<rect x="8.16" y="20" width="31.68" height="8" fill="#000000"/>',
-    'icons/circle-bar-v-black.svg':
-      '<circle cx="24" cy="24" r="23" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>' +
-      '<circle cx="24" cy="24" r="15" fill="#000000"/>' +
-      '<rect x="20" y="8.16" width="8" height="31.68" fill="#FFFFFF"/>',
-  };
+  // Cache of icon inner SVG content, populated by loadIconShapes() in the
+  // browser.  buildSymbolSvg() reads the actual files in icons/ at runtime
+  // instead of keeping a copy inline, so there is no duplication to keep in
+  // sync.  The cache maps each path in SYMBOLS to the file's inner content
+  // (everything between the outer <svg> tags).
+  var iconShapes = null;
+
+  // Fetch every icon file listed in SYMBOLS and cache its inner SVG
+  // content for the export.  Resolves once the cache is ready.
+  function loadIconShapes() {
+    return Promise.all(SYMBOLS.map(function (path) {
+      return fetch(path).then(function (r) { return r.text(); }).then(function (text) {
+        // Strip the outer <svg ...> ... </svg> wrapper, keep the inner
+        // content (circles, paths, rects, comments).
+        var inner = text.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+        return { path: path, inner: inner };
+      });
+    })).then(function (results) {
+      var cache = {};
+      for (var i = 0; i < results.length; i++) {
+        cache[results[i].path] = results[i].inner;
+      }
+      iconShapes = cache;
+      return cache;
+    });
+  }
 
   // Geometry of the exported SVG (viewBox units).
   var EXPORT = {
@@ -366,7 +340,12 @@
   // calculation: only the digit symbols, the given operators, the '='
   // signs and the separator line above the column results.  No mapping,
   // no actual numbers, no colors, no boxes.
-  function buildSymbolSvg(values, mapping, opsRows, opsCols) {
+  //
+  // `shapes` is the icon cache (path -> inner SVG content).  It defaults
+  // to the module-level iconShapes cache populated by loadIconShapes(),
+  // or to an empty object when running outside the browser.
+  function buildSymbolSvg(values, mapping, opsRows, opsCols, shapes) {
+    shapes = shapes || iconShapes || {};
     var S = EXPORT.symbolSize, SG = EXPORT.symbolGap;
     var M = EXPORT.margin, GC = EXPORT.colGap;
 
@@ -410,7 +389,7 @@
       var id = 'sym' + idx++;
       ids[SYMBOLS[s]] = id;
       defs.push('    <symbol id="' + id + '" viewBox="0 0 48 48">' +
-                SYMBOL_SHAPES[SYMBOLS[s]] + '</symbol>');
+                (shapes[SYMBOLS[s]] || '') + '</symbol>');
     }
 
     var out = [];
@@ -677,21 +656,28 @@
     }
 
     // Download a standalone black-and-white SVG of the current symbol
-    // calculation (no mapping, no actual numbers).
+    // calculation (no mapping, no actual numbers).  Waits for the icon
+    // files to be loaded first so the symbols are embedded in the export.
     function exportSvg() {
-      var svg = buildSymbolSvg(flatten(state.grid), state.mapping,
-                               state.opsRows, state.opsCols);
-      var blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var link = document.createElement('a');
-      link.href = url;
-      link.download = 'calculation-puzzle.svg';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
-      statusEl.textContent =
-        'Exported the symbol calculation as calculation-puzzle.svg';
+      var ready = iconShapes ? Promise.resolve() : loadIconShapes();
+      ready.then(function () {
+        var svg = buildSymbolSvg(flatten(state.grid), state.mapping,
+                                 state.opsRows, state.opsCols, iconShapes);
+        var blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'calculation-puzzle.svg';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+        statusEl.textContent =
+          'Exported the symbol calculation as calculation-puzzle.svg';
+      }).catch(function (err) {
+        statusEl.textContent =
+          'Could not export SVG: ' + (err && err.message ? err.message : err);
+      });
     }
 
     function init() {
@@ -718,6 +704,10 @@
       });
 
       exportBtn.addEventListener('click', exportSvg);
+
+      // Pre-fetch the icon files for the SVG export.  Errors here are
+      // not fatal; exportSvg() will retry on click.
+      loadIconShapes().catch(function () {});
 
       newPuzzle();
     }
