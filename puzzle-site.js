@@ -231,18 +231,18 @@
                         }
                         if (!hasStar) continue;
                       }
-                      // Reject puzzles where a row and a column produce an
-                      // identical calculation (same operands, operator, and
-                      // result). A "duplicate" pair means the same two
-                      // inputs, the same operator, and the same output.
-                      var dupRC =
-                        (b === d && op1 === op4) ||        // row 0 vs col 0
-                        (d === b && op2 === op5) ||        // row 1 vs col 1
-                        (g === c && op3 === op6 && h === f); // row 2 vs col 2
-                      // Reject puzzles with diagonal symmetry: a equals i,
-                      // b equals f, and d equals h.
-                      var diagSym = (a === i && b === f && d === h);
-                      if (dupRC || diagSym) continue;
+                      // All nine numbers in the grid must be distinct.
+                      var nums = [a, b, c, d, e, f, g, h, i];
+                      var distinct = true;
+                      for (var xi = 0; xi < nums.length && distinct; xi++) {
+                        for (var xj = xi + 1; xj < nums.length; xj++) {
+                          if (nums[xi] === nums[xj]) {
+                            distinct = false;
+                            break;
+                          }
+                        }
+                      }
+                      if (!distinct) continue;
                       return {
                         grid: [[a, b, c], [d, e, f], [g, h, i]],
                         opsRows: [op1, op2, op3],
